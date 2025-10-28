@@ -1,9 +1,10 @@
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { useAuth } from '@/contexts/auth-context';
 import { useKeyboardVisible } from '@/hooks/use-keyboard-visible';
-import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -36,9 +37,10 @@ const BackgroundImage = memo(({ opacity }: { opacity: Animated.Value }) => (
 ));
 
 export default function LoginScreen() {
-  const [carnet, setCarnet] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+  const { login, isLoading, isAuthenticated } = useAuth();
   const router = useRouter();
   const isKeyboardVisible = useKeyboardVisible();
   const fadeAnim = useRef(new Animated.Value(1)).current;
@@ -51,22 +53,30 @@ export default function LoginScreen() {
     }).start();
   }, [isKeyboardVisible]);
 
+  // Redirigir si ya está autenticado
+  useEffect(() => {
+    if (isAuthenticated) {
+      router.replace('/(tabs)');
+    }
+  }, [isAuthenticated, router]);
+
   // Memoiza la función de login para evitar recrearla en cada render
   const handleLogin = useCallback(async () => {
-    if (!carnet || !password) {
+    if (!email || !password) {
       alert('Por favor completa todos los campos');
       return;
     }
 
-    setIsLoading(true);
+    setError('');
 
-    // Simulación de login - aquí irá tu lógica real de autenticación
-    setTimeout(() => {
-      setIsLoading(false);
-      // Si el login es exitoso, navega a las tabs
-      router.replace('/(tabs)');
-    }, 1500);
-  }, [carnet, password, router]);
+    try {
+      await login({ email, password });
+      // El redirect lo maneja el useEffect de arriba cuando isAuthenticated cambie
+    } catch (err) {
+      setError('Error al iniciar sesión. Verifica tus credenciales.');
+      console.error('Login error:', err);
+    }
+  }, [email, password, login]);
 
   const handleRecovery = useCallback(() => {
     alert('Recuperar contraseña');
@@ -96,8 +106,8 @@ export default function LoginScreen() {
             {/* Formulario */}
             <ThemedView style={styles.formContainerTransparent}>
               <ThemedInput
-                value={carnet}
-                onChangeText={setCarnet}
+                value={email}
+                onChangeText={setEmail}
                 placeholder="Carnet de identidad"
                 keyboardType="numeric"
                 autoCapitalize="none"
